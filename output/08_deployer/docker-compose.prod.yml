@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  frontend:
+    image: ai-entrepreneur-frontend:latest
+    build:
+      context: ../05_frontend_dev
+      dockerfile: ../08_deployer/docker/Dockerfile.frontend
+    restart: always
+    environment:
+      - NODE_ENV=production
+      - NEXT_PUBLIC_API_URL=http://localhost/api
+    depends_on:
+      - backend
+    networks:
+      - app-network
+
+  backend:
+    image: ai-entrepreneur-backend:latest
+    build:
+      context: ../06_backend_dev
+      dockerfile: ../08_deployer/docker/Dockerfile.backend
+    restart: always
+    environment:
+      - NODE_ENV=production
+      - PORT=4000
+      - REDIS_URL=redis://redis:6379
+    env_file:
+      - ../06_backend_dev/.env.production
+    depends_on:
+      - redis
+    networks:
+      - app-network
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    networks:
+      - app-network
+
+  nginx:
+    image: nginx:1.25-alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - frontend
+      - backend
+    networks:
+      - app-network
+
+volumes:
+  redis_data:
+
+networks:
+  app-network:
+    driver: bridge
